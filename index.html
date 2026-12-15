@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yuva Cafe — Menu Book</title>
+<meta name="description" content="Yuva Cafe menu book — Be The Change. Flip through our full menu online.">
+<meta name="theme-color" content="#2a1d15">
+<link rel="icon" type="image/png" href="images/logo-mark.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Allura&family=Lora:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --W:560px;           /* page design size — the whole book is scaled to fit the screen */
+    --H:792px;
+    --gold:#e6a862;
+    --gold-line:rgba(205,150,95,.75);
+    --ink:#ebe3ea;
+    --navy:#1e1a2c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Lora",Georgia,serif;
+    color:var(--ink);
+    overflow:hidden;
+    overscroll-behavior:none;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;-webkit-user-select:none;
+    /* wooden cafe table */
+    background:
+      radial-gradient(ellipse at 50% 40%,rgba(255,190,120,.10),transparent 65%),
+      repeating-linear-gradient(92deg,rgba(0,0,0,.10) 0 2px,transparent 2px 9px),
+      repeating-linear-gradient(88deg,rgba(255,220,180,.035) 0 1px,transparent 1px 23px),
+      linear-gradient(180deg,#3b2a1e,#2a1d15 60%,#21170f);
+  }
+
+  /* ---------------- Stage & scaling ---------------- */
+  .app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+  .stage{
+    flex:1;min-height:0;position:relative;
+    display:flex;align-items:center;justify-content:center;
+    touch-action:pinch-zoom;
+  }
+  .book-wrap{position:relative}
+  .scaler{position:absolute;left:0;top:0;transform-origin:0 0}
+  .shifter{
+    position:relative;height:var(--H);
+    transition:transform .8s cubic-bezier(.45,.05,.25,1);
+    perspective:2600px;
+  }
+  .book{position:relative;height:var(--H);transform-style:preserve-3d}
+
+  /* ---------------- Leaves (each has a front & back face) ---------------- */
+  .leaf{
+    position:absolute;top:0;width:var(--W);height:var(--H);
+    transform-origin:left center;transform-style:preserve-3d;
+    transition:transform .9s cubic-bezier(.45,.05,.25,1);
+    cursor:pointer;
+  }
+  .leaf.flipped{transform:rotateY(-180deg)}
+  .leaf.gone{visibility:hidden}
+  .face{
+    position:absolute;inset:0;overflow:hidden;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    border-radius:0 6px 6px 0;
+    box-shadow:0 18px 40px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4);
+  }
+  .face.back{transform:rotateY(180deg);border-radius:6px 0 0 6px}
+  /* plastic sleeve gloss + spine shading */
+  .face::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+    background:
+      linear-gradient(115deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 32%,rgba(255,255,255,0) 70%,rgba(255,255,255,.04) 100%),
+      linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,0) 7%);
+  }
+  .face.back::after{
+    background:
+      linear-gradient(245deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 32%),
+      linear-gradient(270deg,rgba(0,0,0,.45),rgba(0,0,0,0) 7%);
+  }
+  /* shadow that sweeps across a page while it turns */
+  .leaf.turning .face::before{
+    content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+    background:linear-gradient(90deg,rgba(0,0,0,.0),rgba(0,0,0,.35));
+    animation:turnShade .9s ease-in-out;
+    opacity:0;
+  }
+  @keyframes turnShade{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
+
+  /* ---------------- Printed page design ---------------- */
+  .page{
+    position:absolute;inset:0;
+    background:
+      radial-gradient(ellipse 60% 45% at 25% 30%,rgba(70,58,96,.35),transparent 70%),
+      radial-gradient(ellipse 55% 40% at 80% 75%,rgba(60,48,84,.35),transparent 70%),
+      radial-gradient(ellipse 40% 30% at 60% 50%,rgba(15,12,22,.35),transparent 70%),
+      linear-gradient(180deg,#221d31,#1c1829 50%,#1f1a2c);
+  }
+  .page.paper-back{
+    background:
+      radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.04),transparent 70%),
+      linear-gradient(180deg,#1b1726,#16131f);
+  }
+  .orn{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .content{
+    position:absolute;inset:0;padding:44px 38px 46px 40px;
+    display:flex;flex-direction:column;z-index:2;
+  }
+  /* dark see-through layer over the whole page background (and its ornaments),
+     so dishes & prices stand out without any box behind them */
+  .content::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:rgba(8,6,14,.5);
+  }
+  .head{text-align:center;margin-bottom:22px;position:relative}
+  .title{
+    font-family:"Gloock","Lora",Georgia,serif;font-size:54px;line-height:1;
+    color:var(--gold);letter-spacing:.3px;
+  }
+  .tag{
+    font-family:"Allura","Brush Script MT",cursive;font-size:27px;line-height:1;
+    color:#ecc6d4;margin-top:2px;position:relative;left:14%;white-space:nowrap;
+  }
+  /* logo next to the page title */
+  .brand-row{display:flex;align-items:center;justify-content:center;gap:12px}
+  .brand-row .mark{height:66px;width:auto;margin-top:-6px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+  .logo-full{width:300px;height:auto;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+
+  .cols{display:flex;gap:24px;flex:1;min-height:0;align-items:flex-start}
+  .col{flex:1;min-width:0;display:flex;flex-direction:column}
+  .single .cols{justify-content:center}
+  .single .col{flex:0 0 330px}
+  .label{
+    background:var(--gold);color:#221c30;
+    font-family:"Lora",Georgia,serif;font-weight:700;
+    font-size:calc(var(--fs) * 1.02);letter-spacing:.6px;text-transform:uppercase;
+    text-align:center;padding:.42em .5em;margin:0 0 .65em;
+  }
+  .sec + .sec{margin-top:1.05em}
+  .sec{--fs:15px;font-size:var(--fs)}
+  /* phone pages: wider columns so dish names stay on one line */
+  .phone .content{padding:40px 22px 40px 30px}
+  .phone .cols{gap:16px}
+  .phone .brand-row .mark{height:60px}
+  .phone .sec{--fs:14.5px}
+  .phone .single .sec{--fs:17.5px}
+  .phone .row{padding-left:.1em;gap:6px}
+  .phone .label{letter-spacing:.2px;padding:.4em .3em}
+  .row{
+    display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+    line-height:1.25;padding:.27em 0 .27em .45em;
+  }
+  .row .p{flex:none;text-align:right;min-width:2.2em}
+  .row .n{min-width:0}
+  .single .sec{--fs:17.5px}
+  .single .row{padding:.43em 0 .43em .3em}
+  .single .label{margin-bottom:.5em}
+
+  /* cover / back cover / thank-you */
+  .cover .page{
+    background:
+      radial-gradient(ellipse 70% 50% at 50% 38%,rgba(70,58,96,.30),transparent 70%),
+      linear-gradient(160deg,#17141f,#0e0c14 60%,#141019);
+  }
+  .center-col{
+    position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:36px;
+  }
+  .cover .title{font-size:78px;white-space:nowrap}
+  .cover .tag{font-size:40px;margin-top:6px;left:12%}
+  .menu-word{
+    margin-top:58px;font-size:17px;letter-spacing:12px;color:var(--gold);
+    border-top:1px solid var(--gold-line);border-bottom:1px solid var(--gold-line);
+    padding:12px 6px 12px 18px;
+  }
+  .veg{
+    display:inline-flex;align-items:center;gap:10px;margin-top:30px;
+    font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#b9aec4;
+  }
+  .veg i{width:16px;height:16px;border:2px solid #36a852;display:grid;place-items:center}
+  .veg i::after{content:"";width:7px;height:7px;border-radius:50%;background:#36a852}
+  .thanks h2{font-family:"Gloock",Georgia,serif;font-weight:400;font-size:52px;color:var(--gold)}
+  .thanks p{font-size:16px;line-height:1.7;color:#cfc5d6;margin-top:14px;max-width:360px}
+  .thanks .tag{margin:10px 0 0;font-size:36px;left:0}
+  .divider{width:120px;height:1px;background:var(--gold-line);margin:28px auto}
+
+  /* ---------------- Spiral binding ---------------- */
+  .rings{
+    position:absolute;top:28px;bottom:28px;width:34px;z-index:500;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;
+  }
+  .ring{
+    height:9px;border-radius:5px;
+    background:linear-gradient(180deg,#f4f4f4,#a9a9a9 45%,#6b6b6b 55%,#d8d8d8);
+    box-shadow:0 2px 3px rgba(0,0,0,.6);
+  }
+
+  /* ---------------- Toolbar ---------------- */
+  .bar{
+    flex:none;display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .btn{
+    font:inherit;font-size:14px;color:#f3dcc0;cursor:pointer;
+    background:rgba(20,15,12,.55);border:1px solid rgba(230,168,98,.45);
+    border-radius:999px;height:42px;padding:0 16px;
+    display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap;flex:none;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    transition:background .2s,opacity .2s;
+  }
+  .btn:hover{background:rgba(230,168,98,.18)}
+  .btn:disabled{opacity:.35;cursor:default}
+  .btn.round{width:42px;padding:0;justify-content:center;font-size:20px}
+  .count{min-width:54px;text-align:center;font-size:14px;color:#f3dcc0;letter-spacing:.5px;white-space:nowrap}
+  @media (max-width:400px){
+    .bar{gap:7px;padding-left:8px;padding-right:8px}
+    .btn{padding:0 13px;font-size:13.5px}
+    .btn.round{width:40px}
+  }
+
+  .hint{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+    background:rgba(0,0,0,.65);color:#f3dcc0;font-size:13px;
+    padding:8px 14px;border-radius:999px;white-space:nowrap;pointer-events:none;
+    transition:opacity .6s;z-index:900;
+  }
+  .hint.hide{opacity:0}
+
+  /* ---------------- Contents sheet ---------------- */
+  .sheet-bg{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;
+    opacity:0;pointer-events:none;transition:opacity .25s;
+  }
+  .sheet{
+    position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);
+    width:min(520px,100%);max-height:80vh;overflow:auto;z-index:1001;
+    background:#1e1a2c;border:1px solid rgba(230,168,98,.35);border-bottom:none;
+    border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+    transition:transform .3s cubic-bezier(.3,.8,.3,1);
+    user-select:none;
+  }
+  .sheet-open .sheet-bg{opacity:1;pointer-events:auto}
+  .sheet-open .sheet{transform:translate(-50%,0)}
+  .sheet h3{font-family:"Gloock",Georgia,serif;font-weight:400;color:var(--gold);font-size:24px;margin:0 4px 12px}
+  .toc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .toc button{
+    font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer;
+    background:rgba(255,255,255,.04);border:1px solid rgba(230,168,98,.2);
+    border-radius:10px;padding:11px 12px;display:flex;justify-content:space-between;gap:6px;
+  }
+  .toc button span{color:#a99fb4;font-size:12px}
+  .toc button:hover{border-color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+    <div class="book-wrap" id="wrap">
+      <div class="scaler" id="scaler">
+        <div class="shifter" id="shifter">
+          <div class="book" id="book"></div>
+          <div class="rings" id="rings"></div>
+        </div>
+      </div>
+    </div>
+    <div class="hint" id="hint">Swipe or tap the page to turn ›</div>
+  </div>
+  <div class="bar">
+    <button class="btn round" id="prev" aria-label="Previous page">‹</button>
+    <button class="btn" id="tocBtn" aria-label="Contents">☰ Contents</button>
+    <span class="count" id="count">1 / 10</span>
+    <a class="btn" href="list.html" aria-label="List view">≣ List</a>
+    <button class="btn round" id="next" aria-label="Next page">›</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Menu contents">
+  <h3>Contents</h3>
+  <div class="toc" id="toc"></div>
+</div>
+
+<script>
+/* ================= MENU DATA (same pages & order as the printed menu) ================= */
+const S = {
+  "Punjabi":[["Chole Bhature",100],["Chole Kulche (Tandoori Roti)",70],["Sp. Punjabi Full Dish Fix",100],
+    ["Sp. Punjabi Half Dish Fix",70],["Dal Fry Jeera Rice",70],["Cheese Naan",90],["Garlic Naan",90],
+    ["Cheese Garlic Naan",100],["Cheese Chilly Naan",100],["Extra Naan",20],["Extra Bhature",25],
+    ["Extra Sabji",30],["Butter Milk",15],["Masala Papad",40],["Roasted Papad",20]],
+  "Pizza":[["Margherita Pizza"],["Italian Pizza"],["Cheesy Pizza"],["Double Cheesy Pizza"],
+    ["Mexican Pizza"],["Paneer Cheese Pizza"],["American Corn Pizza"]],
+  "South Special":[["Simple Uttapam Mix",100],["Uttapam Italian",120],["Uttapam",180],["Cheese Uttapam",180],
+    ["Paneer Uttapam",180],["Onion Uttapam",120],["Tomato Uttapam",120],["Idli Sambhar",80],["Masala Idli",100]],
+  "Dosa's":[["Paper Plain Dosa",100],["Plain Cheese Dosa",140],["Plain Butter Dosa",110],["Plain Garlic Dosa",120],
+    ["Schezwan Dosa",100],["Schezwan Cheese Dosa",150],["Masala Dosa",120],["Mysore Masala Dosa",150],
+    ["Mysore Masala Cheese",170],["Jinni Roll",180],["Garlic Masala Cheese",150],["Frankie Dosa",180],
+    ["Sweet Corn Dosa",180],["Paneer Masala Dosa",150],["Spring Dosa",160],["Gotala Dosa",180],
+    ["Raja-Rani Dosa",180],["Paneer Bhurji Dosa",180]],
+  "Bhel":[["Bhel (Simple)",50],["Cheese Bhel",70],["Dry Fruit Bhel",100]],
+  "Puff":[["Simple Puff",30],["Masala Puff",40],["Chinese Puff",40],["Cheese Puff",50],["Butter Puff",40],
+    ["Veg. Mayo Puff",40],["Veg. Mayo Cheese Puff",60],["Peri Peri Puff",50],["Peri Peri Cheese Puff",60],
+    ["Italian Puff",60],["Tandoori Puff",60],["Tandoori Melt Cheese Puff",70]],
+  "Maska Bun":[["Maska Bun Butter",30],["Maska Bun Jam",30],["Maska Bun Chocolate",60],
+    ["Maska Bun Pineapple",40],["Maska Bun Cheese Jam",70]],
+  "Burger":[["Veg. Burger",60],["Veg. Cheese Burger",90],["Italian Burger",90],["Paneer Burger",90],
+    ["Peri Peri Burger",90],["Tikki Burger",60],["Mexican Burger",100],["Tandoori Cheese Burger",100]],
+  "Fries":[["French Fries Salted",80],["Peri Peri Fries",90]],
+  "Bhaji Pav":[["Bhaji Pav (oil)",80],["Bhaji Pav (butter)",90],["Bhaji Pav Cheese",120],["Masala Bhaji Pav",90]],
+  "Samosa Kachori":[["Kachori Bowl (single)",30],["Kachori Bowl",40],["Rajwadi Kachori (single)",30],
+    ["Rajwadi Kachori",60],["Chole Kachori",50],["Onion Kachori",40],["Samosa Bowl (single)",30],
+    ["Samosa Bowl",40],["Samosa Chole",50],["Samosa Chaat",50]],
+  "Garlic Bread":[["Garlic Bread",80],["Masala Garlic Bread",90],["Cheese Chilly Garlic Bread",90],["Tandoori Garlic Bread",90]],
+  "Chaat's":[["Delhi Chaat",50],["Dahi Vada",50],["Papdi Chaat",50],["Dahi Puri",50],["Sev Puri",40],
+    ["Chutney Puri",40],["Masala Puri",30]],
+  "Maggi":[["Simple Maggi",50],["Veg. Maggi",60],["Veg. Cheese Maggi",80],["Butter Maggi",60],["Paneer Maggi",80]],
+  "Chinese":[["Veg. Hakka Noodles",80],["Schezwan Noodles",80],["Hyderabadi Noodles",100],["Singapore Noodles",100],
+    ["Chinese Bhel",100],["Chilly Noodles",90],["Manchurian Noodles",90],["Manchurian Dry",90],["Manchurian Gravy",100]],
+  "Pulao/Rice":[["Fried Rice",90],["Manchurian Rice",90],["Chilly Rice",90],["Schezwan Rice",90],["Veg. Pulao",80],
+    ["Butter Pulao",90],["Cheese Pulao",120],["Paneer Pulao",120],["Veg. Biryani",90]],
+  "Frankie":[["Veg. Frankie",60],["Veg. Mayo Frankie",70],["Veg. Cheese Mayo Frankie",80],["Schezwan Frankie",70],
+    ["Schezwan Cheese Frankie",80],["Noodles Frankie",70],["Paneer Frankie",80],["Jalapeño Corn Frankie",80],
+    ["Italian Cheese Corn Frankie",90],["Tandoori Paneer Frankie",80],["Veg. Corn Paneer Frankie",80],
+    ["Peri Peri Frankie",80],["Peri Peri Cheese Frankie",90]],
+  "Chilly":[["Paneer Chilly",200],["Chilly Potato",120],["Dragon Potato",120]],
+  "Slice":[["Butter Slice",25],["Sev Slice",25],["Sing Slice",25],["Chocolate Slice",30],["Cheese Slice",30],
+    ["Jam Slice",20],["Cheese Chutney Slice",30]],
+  "Simple Sandwich":[["Chocolate Sandwich",60],["Bread Butter Sandwich",40],["Veg. Sandwich",50],
+    ["Veg. Masala Sandwich",70],["Veg. Cheese Sandwich",70],["Jam Butter Sandwich",50],["Cheese Sandwich",70],
+    ["Cheese Jam Sandwich",70],["Aloo Mutter Sandwich",60],["Veg. Mayo Sandwich",70],["Veg. Schezwan Sandwich",60]],
+  "Grill Sandwich":[["Bread Butter Toaster",60],["Paneer Fantastic",110],["Veg. Delight",110],["Aloo Mutter Grill",70],
+    ["Cheese Grill",80],["Club Sandwich",120],["Paneer Masala",130],["Paneer Tukda Grill",130],["Garlic Bonanza",130],
+    ["Tangy Paprika",130],["Noodles Masala",70],["Manchurian Masala",80],["Chole Cheese Masala",100],
+    ["Corn Cheese Masala",100],["Cheese Chilly",80],["Cheese Chutney",80],["Mexican",110],["Italian Jalapeño",110],
+    ["Veg. Mayo",80],["Veg. Masala",80],["Yuva Special",140],["Aloo Mutter Cheese Grill",90],["Veg. Cheese Grill",90],
+    ["Open Cheese Sandwich",120]],
+  "Dabeli":[["Dabeli (oil)",30],["Dabeli (butter)",40],["Dabeli Bowl",50],["Cheese Dabeli Dry",50],
+    ["Fruit Dabeli",70],["Masala Dabeli",50]],
+  "Vadapav":[["Vadapav (oil)",30],["Vadapav (butter)",35],["Chinese Vadapav",35],["Cheese Vadapav",50],
+    ["Bombay Vadapav",30],["Samosa Pav",40],["Schezwan Vadapav",30],["Italian Cheese Vadapav",50],
+    ["Peri Peri Cheese Vadapav",50]],
+  "Paratha":[["Aloo Paratha (oil)",60],["Aloo Paratha (butter)",70],["Schezwan Paratha",65],["Cheese Paratha",80],
+    ["Cheese Aloo Paratha",90],["Onion Paratha",70],["Cabbage Paratha",70],["Pizza Paratha",150],
+    ["Aloo Onion Paratha",70],["Chinese Paratha",70],["Paneer Paratha",90],["Paneer Cheese Paratha",100],
+    ["Mix Veg Paratha",70],["Melt Cheese Paratha",90],["Mix Veg Cheese Paratha",100]]
+};
+
+const PAGES = [
+  { type:"cover" },
+  { single:true, cols:[["Punjabi"]] },
+  { cols:[["Pizza","South Special"],["Dosa's"]] },
+  { cols:[["Bhel","Puff"],["Maska Bun","Burger","Fries"]] },
+  { cols:[["Bhaji Pav","Samosa Kachori"],["Garlic Bread","Chaat's","Maggi"]] },
+  { cols:[["Chinese","Pulao/Rice"],["Frankie","Chilly"]] },
+  { cols:[["Slice","Simple Sandwich"],["Grill Sandwich"]] },
+  { cols:[["Dabeli","Vadapav"],["Paratha"]] },
+  { type:"thanks" },
+  { type:"back" }
+];
+
+/* ================= ORNAMENTS (gold triangles + fan motifs like the print) ================= */
+let W = 560, H = 792;   // page design size; phones get a narrower, taller page so text is bigger
+function fan(cx, cy, r){
+  let s = "";
+  for (const k of [1,.78,.56,.34]) s += `<circle cx="${cx}" cy="${cy}" r="${r*k}"/>`;
+  for (let a = 0; a < 360; a += 15){
+    const t = a*Math.PI/180;
+    s += `<line x1="${cx+Math.cos(t)*r*.2}" y1="${cy+Math.sin(t)*r*.2}" x2="${cx+Math.cos(t)*r}" y2="${cy+Math.sin(t)*r}"/>`;
+  }
+  return s;
+}
+function tri(pts, dx, dy){
+  const p = pts.map(([x,y]) => `${x},${y}`).join(" ");
+  const q = pts.map(([x,y]) => `${x+dx},${y+dy}`).join(" ");
+  return `<polygon points="${p}"/><polygon points="${q}"/>`;
+}
+function ornaments(){
+  const mirror = pts => pts.map(([x,y]) => [W-x,y]);
+  const tl = [[22,22],[200,22],[34,262]];
+  const bl = [[-10,H-100],[150,H-100],[65,H+40]];
+  return `<svg class="orn" viewBox="0 0 ${W} ${H}" fill="none" stroke="rgba(205,150,95,.7)" stroke-width="1.1">
+    ${tri(tl,16,10)}${tri(mirror(tl),-16,10)}
+    ${tri(bl,14,-12)}${tri(mirror(bl),-14,-12)}
+    <g stroke="rgba(205,150,95,.35)" stroke-width=".9">
+      ${fan(W/2,-8,74)}${fan(-6,H*.56,62)}${fan(-6,H*.62,62)}${fan(W+6,H*.56,62)}${fan(W+6,H*.62,62)}${fan(W/2,H+14,70)}
+    </g></svg>`;
+}
+
+/* ================= PAGE RENDERING ================= */
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const head = `<div class="head"><div class="brand-row"><img class="mark" src="images/logo-mark.png" alt="" draggable="false"><div class="title">Yuva Cafe</div></div><div class="tag">Be The Change</div></div>`;
+
+function sectionHTML(name){
+  const rows = S[name].map(([n,p]) =>
+    `<div class="row"><span class="n">${esc(n)}</span><span class="p">${p == null ? "......" : p}</span></div>`).join("");
+  return `<div class="sec" data-sec="${esc(name)}"><div class="label">${esc(name)}</div>${rows}</div>`;
+}
+
+function pageHTML(pg){
+  if (pg.type === "cover") return `<div class="page"></div>${ornaments()}
+    <div class="center-col">
+      <img class="logo-full" src="images/logo.png" alt="Yuva Cafe logo" draggable="false">
+      <div class="tag" style="left:0;margin-top:14px">Be The Change</div>
+      <div class="menu-word" style="margin-top:34px">MENU</div>
+      <div class="veg"><i></i>Pure Vegetarian</div>
+    </div>`;
+  if (pg.type === "thanks") return `<div class="page"></div>${ornaments()}
+    <div class="center-col thanks">
+      <img src="images/logo-mark.png" alt="" draggable="false" style="height:110px;margin-bottom:18px">
+      <h2>Thank You</h2><div class="tag">Visit Again</div>
+      <div class="divider"></div>
+      <p>All prices are in Indian Rupees (₹).<br>Pizza prices — please ask at the counter.<br>Prices may change without notice.</p>
+      <div class="veg"><i></i>Pure Vegetarian</div>
+    </div>`;
+  if (pg.type === "back") return `<div class="page"></div>${ornaments()}
+    <div class="center-col"><img class="logo-full" src="images/logo.png" alt="Yuva Cafe logo" draggable="false" style="width:230px"><div class="tag" style="font-size:32px;left:0;margin-top:14px">Be The Change</div></div>`;
+  return `<div class="page"></div>${ornaments()}
+    <div class="content">${head}
+      <div class="cols">${pg.cols.map(c => `<div class="col">${c.map(sectionHTML).join("")}</div>`).join("")}</div>
+    </div>`;
+}
+
+/* ================= BOOK ENGINE ================= */
+const bookEl = document.getElementById("book"), shifter = document.getElementById("shifter"),
+      scaler = document.getElementById("scaler"), wrap = document.getElementById("wrap"),
+      stage = document.getElementById("stage"), ringsEl = document.getElementById("rings");
+const N = PAGES.length;
+let spread = null;      // true = two-page open book (wide screens), false = single page (phones)
+let leaves = [];
+let flipped = 0;        // number of leaves turned over
+let page = 0;           // current page index (0-based)
+
+ringsEl.innerHTML = Array.from({length:17}, () => `<div class="ring"></div>`).join("");
+
+function faceHTML(i, cls){
+  if (i == null) return `<div class="face ${cls}"><div class="page paper-back"></div></div>`;
+  const pg = PAGES[i];
+  return `<div class="face ${cls} ${pg.type === "cover" || pg.type === "back" ? "cover" : ""} ${pg.single ? "single" : ""}" data-page="${i}">${pageHTML(pg)}</div>`;
+}
+
+function build(){
+  // spread: leaf k = pages (2k, 2k+1). single: leaf k = page k with a plain paper back.
+  const pairs = [];
+  if (spread) for (let i = 0; i < N; i += 2) pairs.push([i, i+1 < N ? i+1 : null]);
+  else for (let i = 0; i < N; i++) pairs.push([i, null]);
+  document.body.classList.toggle("phone", !spread);
+  document.documentElement.style.setProperty("--W", W + "px");
+  document.documentElement.style.setProperty("--H", H + "px");
+  bookEl.innerHTML = pairs.map(([f,b]) => `<div class="leaf">${faceHTML(f,"front")}${faceHTML(b,"back")}</div>`).join("");
+  leaves = [...bookEl.children];
+  leaves.forEach(l => l.style.left = spread ? "var(--W)" : "0");
+  bookEl.style.width = spread ? `${2*W}px` : `${W}px`;
+  shifter.style.width = spread ? `${2*W}px` : `${W}px`;
+  ringsEl.style.left = spread ? `${W-17}px` : `-13px`;
+  fitPages();
+}
+
+const maxFlip = () => spread ? leaves.length : leaves.length - 1;
+const pageToFlip = p => spread ? Math.ceil(p/2) : p;
+
+function applyState(animate=true){
+  leaves.forEach((l,i) => {
+    const on = i < flipped;
+    if (!animate) l.style.transition = "none";
+    if (on !== l.classList.contains("flipped")){
+      l.classList.remove("gone");
+      if (animate){
+        l.classList.add("turning");
+        l.style.zIndex = 400;
+        clearTimeout(l._t);
+        l._t = setTimeout(() => { l.classList.remove("turning"); setZ(); }, 920);
+      }
+      // force reflow so un-hiding happens before the rotation starts
+      void l.offsetWidth;
+      l.classList.toggle("flipped", on);
+    }
+    if (!animate){ void l.offsetWidth; l.style.transition = ""; }
+  });
+  if (!animate) setZ();
+  // closed book: centre the cover / back cover on wide screens
+  let shift = 0;
+  if (spread && flipped === 0) shift = -W/2;
+  if (spread && flipped === leaves.length) shift = W/2;
+  shifter.style.transform = `translateX(${shift}px)`;
+  page = spread ? Math.min(N-1, flipped*2 - (flipped ? 1 : 0)) : flipped;
+  updateUI();
+}
+
+function setZ(){
+  const n = leaves.length;
+  leaves.forEach((l,i) => {
+    if (l.classList.contains("turning")) return;
+    const on = l.classList.contains("flipped");
+    l.style.zIndex = on ? i + 1 : n - i + 1;
+    // on phones a turned page has nowhere to sit, so hide it once it's gone
+    l.classList.toggle("gone", !spread && on);
+  });
+}
+
+function go(to){
+  to = Math.max(0, Math.min(maxFlip(), to));
+  if (to === flipped) return;
+  const dir = Math.sign(to - flipped);
+  const steps = Math.abs(to - flipped);
+  // turn several pages one after another when jumping from the contents
+  for (let s = 0; s < steps; s++){
+    setTimeout(() => { flipped += dir; applyState(true); }, s * 140);
+  }
+  hideHint();
+}
+const next = () => go(flipped + 1);
+const prev = () => go(flipped - 1);
+
+/* ================= LAYOUT / SCALING ================= */
+function layout(){
+  const r = stage.getBoundingClientRect();
+  const wantSpread = r.width > r.height * 1.05 && r.width >= 760;
+  const pad = wantSpread ? 40 : 30;
+  // wide screens: the printed A4 proportion. Phones: narrower page, taller to fill the screen.
+  const wantW = wantSpread ? 560 : 470;
+  const wantH = wantSpread ? 792
+    : Math.round(Math.max(880, Math.min(1000, (r.height - pad) / (r.width - pad) * wantW)));
+  if (wantSpread !== spread || wantW !== W || Math.abs(wantH - H) > 8){
+    const keepPage = page;
+    spread = wantSpread; W = wantW; H = wantH;
+    build();
+    flipped = Math.min(pageToFlip(keepPage), maxFlip());
+    applyState(false);
+  }
+  const bw = spread ? 2*W : W;
+  const s = Math.min((r.width - pad) / bw, (r.height - pad) / H);
+  scaler.style.transform = `scale(${s})`;
+  wrap.style.width = `${bw*s}px`;
+  wrap.style.height = `${H*s}px`;
+}
+
+/* Make sure every page's text fits its page (shrinks font a little if needed). */
+function fitPages(){
+  bookEl.querySelectorAll(".content").forEach(c => {
+    const secs = c.querySelectorAll(".sec");
+    secs.forEach(s => s.style.removeProperty("--fs"));
+    let fs = parseFloat(getComputedStyle(secs[0]).getPropertyValue("--fs")) || 15;
+    const cols = c.querySelector(".cols");
+    let guard = 0;
+    while (cols.scrollHeight > cols.clientHeight + 1 && guard++ < 40){
+      fs -= .25;
+      secs.forEach(s => s.style.setProperty("--fs", fs + "px"));
+    }
+  });
+}
+
+/* ================= UI ================= */
+const countEl = document.getElementById("count"), prevBtn = document.getElementById("prev"), nextBtn = document.getElementById("next");
+function updateUI(){
+  if (spread){
+    const L = flipped*2 - 1, R = flipped*2;
+    const shown = [L,R].filter(i => i >= 0 && i < N).map(i => i+1);
+    countEl.textContent = `${shown.join("–")} / ${N}`;
+  } else countEl.textContent = `${flipped+1} / ${N}`;
+  prevBtn.disabled = flipped === 0;
+  nextBtn.disabled = flipped === maxFlip();
+}
+prevBtn.onclick = prev;
+nextBtn.onclick = next;
+
+// tap: right side of the book = next, left side = previous
+let swiped = false;
+stage.addEventListener("click", e => {
+  if (swiped){ swiped = false; return; }
+  if (!e.target.closest(".leaf")) return;
+  const r = wrap.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  if (spread){ x >= .5 ? next() : prev(); }
+  else { x >= .35 ? next() : prev(); }
+});
+
+// swipe (ignored while the customer is pinch-zoomed in, so they can pan around)
+let sx = 0, sy = 0, tracking = false;
+stage.addEventListener("touchstart", e => {
+  tracking = e.touches.length === 1 && (!window.visualViewport || visualViewport.scale <= 1.01);
+  if (tracking){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+}, { passive:true });
+stage.addEventListener("touchmove", e => { if (e.touches.length > 1) tracking = false; }, { passive:true });
+stage.addEventListener("touchend", e => {
+  if (!tracking) return;
+  tracking = false;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2){
+    swiped = true; setTimeout(() => swiped = false, 400);
+    dx < 0 ? next() : prev();
+  }
+});
+
+addEventListener("keydown", e => {
+  if (document.body.classList.contains("sheet-open")){ if (e.key === "Escape") closeSheet(); return; }
+  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); next(); }
+  if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); prev(); }
+  if (e.key === "Home") go(0);
+  if (e.key === "End") go(maxFlip());
+});
+
+// contents
+const tocEl = document.getElementById("toc");
+const tocItems = [["Cover",0]];
+PAGES.forEach((pg,i) => pg.cols && pg.cols.flat().forEach(name => tocItems.push([name,i])));
+tocItems.push(["Thank You", N-2]);
+tocEl.innerHTML = tocItems.map(([n,i]) => `<button data-p="${i}">${esc(n)} <span>p.${i+1}</span></button>`).join("");
+tocEl.onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  closeSheet();
+  setTimeout(() => go(pageToFlip(+b.dataset.p)), 250);
+};
+const openSheet = () => document.body.classList.add("sheet-open");
+const closeSheet = () => document.body.classList.remove("sheet-open");
+document.getElementById("tocBtn").onclick = openSheet;
+document.getElementById("sheetBg").onclick = closeSheet;
+
+const hint = document.getElementById("hint");
+function hideHint(){ hint.classList.add("hide"); }
+setTimeout(hideHint, 4500);
+
+addEventListener("resize", layout);
+if (window.visualViewport) visualViewport.addEventListener("resize", () => { if (visualViewport.scale <= 1.01) layout(); });
+layout();
+if (document.fonts) document.fonts.ready.then(() => { fitPages(); });
+</script>
+</body>
+</html>
